@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Alimex — Control de Stock</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #2d6a4f;
+    --green-light: #e8f5ee;
+    --green-mid: #52b788;
+    --amber: #d4831a;
+    --amber-light: #fef3e2;
+    --red: #c1121f;
+    --red-light: #fde8e9;
+    --gray-50: #f8f7f4;
+    --gray-100: #eeede8;
+    --gray-200: #d4d3cc;
+    --gray-400: #8f8e86;
+    --gray-600: #5a5950;
+    --gray-900: #1c1b18;
+    --white: #ffffff;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-900);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+
+  .top-bar {
+    background: var(--green);
+    padding: 18px 20px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .top-bar-inner {
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-size: 18px;
+    font-weight: 600;
+    color: white;
+    letter-spacing: -0.3px;
+  }
+
+  .logo span {
+    font-weight: 400;
+    opacity: 0.7;
+    font-size: 13px;
+    margin-left: 6px;
+  }
+
+  .sync-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: white;
+  }
+
+  .sync-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #86efac;
+  }
+
+  .sync-dot.syncing { background: #fcd34d; animation: pulse 1s infinite; }
+  .sync-dot.error { background: #fca5a5; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .container {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 16px 0;
+  }
+
+  .date-row {
+    font-size: 12px;
+    color: var(--gray-400);
+    margin-bottom: 14px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .metric {
+    background: white;
+    border: 1px solid var(--gray-100);
+    border-radius: var(--radius);
+    padding: 12px;
+  }
+
+  .metric-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--gray-400);
+    margin-bottom: 4px;
+    font-weight: 500;
+  }
+
+  .metric-value {
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--gray-900);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .metric-value.danger { color: var(--red); }
+  .metric-value.warning { color: var(--amber); }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--gray-400);
+    margin-bottom: 8px;
+    margin-top: 16px;
+  }
+
+  .product-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .product-row {
+    background: white;
+    border: 1px solid var(--gray-100);
+    border-radius: var(--radius);
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: border-color 0.15s;
+  }
+
+  .product-row.danger {
+    border-color: #fca5a5;
+    background: var(--red-light);
+  }
+
+  .product-row.warning {
+    border-color: #fcd34d;
+    background: var(--amber-light);
+  }
+
+  .product-name {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--gray-900);
+  }
+
+  .product-row.danger .product-name { color: var(--red); }
+  .product-row.warning .product-name { color: var(--amber); }
+
+  .btn-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-unit {
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    background: white;
+    font-size: 18px;
+    cursor: pointer;
+    color: var(--gray-600);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 400;
+    transition: background 0.1s, transform 0.1s;
+    line-height: 1;
+  }
+
+  .btn-unit:active { transform: scale(0.92); background: var(--gray-100); }
+
+  .stock-num {
+    font-size: 20px;
+    font-weight: 600;
+    min-width: 34px;
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    color: var(--gray-900);
+  }
+
+  .product-row.danger .stock-num { color: var(--red); }
+  .product-row.warning .stock-num { color: var(--amber); }
+
+  .min-badge {
+    font-size: 10px;
+    color: var(--gray-400);
+    font-family: 'DM Mono', monospace;
+    min-width: 36px;
+    text-align: right;
+  }
+
+  .action-card {
+    background: white;
+    border: 1px solid var(--gray-100);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-top: 4px;
+  }
+
+  .who-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .who-btn {
+    flex: 1;
+    height: 34px;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    background: none;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--gray-400);
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+  }
+
+  .who-btn.active {
+    background: var(--green);
+    border-color: var(--green);
+    color: white;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  select, input[type=number] {
+    flex: 1;
+    height: 40px;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    background: var(--gray-50);
+    color: var(--gray-900);
+    font-size: 13px;
+    padding: 0 12px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+    -webkit-appearance: none;
+  }
+
+  select:focus, input:focus {
+    border-color: var(--green-mid);
+  }
+
+  input[type=number] { max-width: 80px; text-align: center; font-family: 'DM Mono', monospace; }
+
+  .btn-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .btn-action {
+    flex: 1;
+    height: 40px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: opacity 0.15s, transform 0.1s;
+    border: none;
+  }
+
+  .btn-action:active { transform: scale(0.97); opacity: 0.85; }
+
+  .btn-entrada { background: var(--green); color: white; }
+  .btn-salida { background: var(--red-light); color: var(--red); border: 1px solid #fca5a5; }
+  .btn-pedido { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: white;
+    border: 1px solid var(--gray-100);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .log-item {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--gray-100);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .log-item:last-child { border-bottom: none; }
+
+  .log-main {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray-900);
+  }
+
+  .log-sub {
+    font-size: 11px;
+    color: var(--gray-400);
+    margin-top: 1px;
+  }
+
+  .log-time {
+    font-size: 11px;
+    color: var(--gray-400);
+    font-family: 'DM Mono', monospace;
+    white-space: nowrap;
+  }
+
+  .log-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-right: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .badge-entrada { background: var(--green-light); color: var(--green); }
+  .badge-salida { background: var(--red-light); color: var(--red); }
+  .badge-pedido { background: #eff6ff; color: #1d4ed8; }
+
+  .empty-log {
+    padding: 20px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--gray-400);
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--gray-900);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 999;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .loading-state {
+    padding: 24px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--gray-400);
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="top-bar-inner">
+    <div class="logo">Alimex <span>stock</span></div>
+    <div class="sync-pill">
+      <div class="sync-dot syncing" id="sync-dot"></div>
+      <span id="sync-text">Conectando</span>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="date-row" id="fecha-hoy"></div>
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">Total</div>
+      <div class="metric-value" id="total-units">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Sin stock</div>
+      <div class="metric-value danger" id="sin-stock-count">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Alertas</div>
+      <div class="metric-value warning" id="bajo-count">—</div>
+    </div>
+  </div>
+
+  <div class="section-label">Stock actual</div>
+  <div class="product-list" id="product-list">
+    <div class="loading-state">Cargando stock...</div>
+  </div>
+
+  <div class="section-label">Registrar movimiento</div>
+  <div class="action-card">
+    <div class="who-row">
+      <button class="who-btn active" onclick="setWho('Juane', this)">Juane</button>
+      <button class="who-btn" onclick="setWho('Fede', this)">Fede</button>
+      <button class="who-btn" onclick="setWho('Lucas', this)">Lucas</button>
+    </div>
+    <div class="input-row">
+      <select id="sel-producto"></select>
+      <input type="number" id="inp-cantidad" min="1" value="1">
+    </div>
+    <div class="btn-row">
+      <button class="btn-action btn-entrada" onclick="registrar('entrada')">+ Entrada</button>
+      <button class="btn-action btn-salida" onclick="registrar('salida')">− Salida</button>
+      <button class="btn-action btn-pedido" onclick="registrar('pedido')">Pedido</button>
+    </div>
+  </div>
+
+  <div class="section-label">Últimos movimientos</div>
+  <div class="log-list" id="log-list">
+    <div class="empty-log">Sin movimientos aún</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'alimex_stock_v1';
+const LOG_KEY = 'alimex_log_v1';
+const API_URL = 'https://api.jsonbin.io/v3/b';
+const BIN_META_KEY = 'alimex_bin_id';
+
+const defaultProductos = [
+  { nombre: 'Empanada de carne', stock: 0, min: 12 },
+  { nombre: 'Empanada de pollo', stock: 0, min: 12 },
+  { nombre: 'Empanada de JyQ', stock: 0, min: 12 },
+  { nombre: 'Milanesa de carne', stock: 0, min: 10 },
+  { nombre: 'Milanesa de pollo', stock: 0, min: 10 },
+  { nombre: 'Milanesa de peceto', stock: 0, min: 10 },
+  { nombre: 'Tarta de JyQ', stock: 0, min: 5 },
+  { nombre: 'Tarta de verdura', stock: 0, min: 5 },
+  { nombre: 'Prepizza', stock: 0, min: 5 },
+];
+
+let productos = [];
+let logItems = [];
+let who = 'Juane';
+
+function setWho(name, btn) {
+  who = name;
+  document.querySelectorAll('.who-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function setSyncStatus(state, text) {
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('sync-text');
+  dot.className = 'sync-dot' + (state === 'ok' ? '' : state === 'syncing' ? ' syncing' : ' error');
+  txt.textContent = text || (state === 'ok' ? 'Sincronizado' : state === 'syncing' ? 'Sincronizando' : 'Sin conexión');
+}
+
+function cargarLocal() {
+  try {
+    const s = localStorage.getItem(STORAGE_KEY);
+    if (s) productos = JSON.parse(s);
+    else productos = JSON.parse(JSON.stringify(defaultProductos));
+    const l = localStorage.getItem(LOG_KEY);
+    if (l) logItems = JSON.parse(l);
+    else logItems = [];
+  } catch(e) {
+    productos = JSON.parse(JSON.stringify(defaultProductos));
+    logItems = [];
+  }
+}
+
+function guardarLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(productos));
+    localStorage.setItem(LOG_KEY, JSON.stringify(logItems.slice(0, 50)));
+  } catch(e) {}
+}
+
+function init() {
+  cargarLocal();
+  poblarSelect();
+  renderTodo();
+  setSyncStatus('ok', 'Listo');
+}
+
+function estado(p) {
+  if (p.stock === 0) return 'danger';
+  if (p.stock <= p.min) return 'warning';
+  return '';
+}
+
+function renderTodo() {
+  renderProductos();
+  renderLog();
+  actualizarMetricas();
+}
+
+function renderProductos() {
+  const list = document.getElementById('product-list');
+  list.innerHTML = '';
+  productos.forEach((p, i) => {
+    const est = estado(p);
+    const row = document.createElement('div');
+    row.className = 'product-row ' + est;
+    row.innerHTML = `
+      <div class="product-name">${p.nombre}</div>
+      <div class="btn-group">
+        <button class="btn-unit" onclick="cambiarRapido(${i}, -1)">−</button>
+        <div class="stock-num">${p.stock}</div>
+        <button class="btn-unit" onclick="cambiarRapido(${i}, 1)">+</button>
+      </div>
+      <div class="min-badge">mín ${p.min}</div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function actualizarMetricas() {
+  const total = productos.reduce((s, p) => s + p.stock, 0);
+  const sinStock = productos.filter(p => p.stock === 0).length;
+  const bajo = productos.filter(p => p.stock > 0 && p.stock <= p.min).length;
+  document.getElementById('total-units').textContent = total;
+  document.getElementById('sin-stock-count').textContent = sinStock;
+  document.getElementById('bajo-count').textContent = bajo;
+}
+
+function renderLog() {
+  const el = document.getElementById('log-list');
+  if (!logItems || logItems.length === 0) {
+    el.innerHTML = '<div class="empty-log">Sin movimientos aún</div>';
+    return;
+  }
+  el.innerHTML = logItems.slice(0, 20).map(l => {
+    const signo = l.tipo === 'entrada' ? '+' : '−';
+    const badgeClass = l.tipo === 'entrada' ? 'badge-entrada' : l.tipo === 'pedido' ? 'badge-pedido' : 'badge-salida';
+    return `<div class="log-item">
+      <div>
+        <div class="log-main"><span class="log-badge ${badgeClass}">${l.tipo}</span>${signo}${l.cant} ${l.nombre}</div>
+        <div class="log-sub">${l.quien}</div>
+      </div>
+      <div class="log-time">${l.hora}</div>
+    </div>`;
+  }).join('');
+}
+
+function cambiarRapido(i, delta) {
+  const nuevo = productos[i].stock + delta;
+  if (nuevo < 0) { mostrarToast('Stock no puede ser negativo'); return; }
+  productos[i].stock = nuevo;
+  agregarLog(productos[i].nombre, Math.abs(delta), delta > 0 ? 'entrada' : 'salida');
+  renderTodo();
+  guardarLocal();
+}
+
+function registrar(tipo) {
+  const sel = document.getElementById('sel-producto');
+  const inp = document.getElementById('inp-cantidad');
+  const i = parseInt(sel.value);
+  const cant = parseInt(inp.value);
+  if (isNaN(cant) || cant <= 0) { mostrarToast('Ingresá una cantidad válida'); return; }
+  if ((tipo === 'salida' || tipo === 'pedido') && productos[i].stock < cant) {
+    mostrarToast('No hay suficiente stock'); return;
+  }
+  if (tipo === 'entrada') productos[i].stock += cant;
+  else productos[i].stock -= cant;
+  agregarLog(productos[i].nombre, cant, tipo);
+  renderTodo();
+  inp.value = 1;
+  mostrarToast((tipo === 'entrada' ? '+' : '−') + cant + ' ' + productos[i].nombre);
+  guardarLocal();
+}
+
+function agregarLog(nombre, cant, tipo) {
+  const ahora = new Date();
+  const hora = ahora.toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit'}) + ' ' +
+    ahora.getHours().toString().padStart(2,'0') + ':' + ahora.getMinutes().toString().padStart(2,'0');
+  logItems.unshift({ nombre, cant, tipo, quien: who, hora });
+}
+
+function mostrarToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function poblarSelect() {
+  const sel = document.getElementById('sel-producto');
+  sel.innerHTML = '';
+  productos.forEach((p, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = p.nombre;
+    sel.appendChild(opt);
+  });
+}
+
+const hoy = new Date();
+document.getElementById('fecha-hoy').textContent = hoy.toLocaleDateString('es-AR', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+});
+
+init();
+</script>
+</body>
+</html>
